@@ -50,6 +50,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.items
@@ -60,9 +61,13 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.RadioButtonDefaults
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.SwitchButtonDefaults
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.navigation.composable
 import anki.decks.DeckTreeNode
 import kotlinx.coroutines.launch
@@ -79,7 +84,6 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
         when (page) {
             SettingsPage.BUTTONS -> GradeButtonsScreen()
             SettingsPage.HEIGHT -> GradeBarHeightScreen()
-            SettingsPage.TAPAREA -> GradeTapExtraScreen()
             else -> SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
         }
     }
@@ -122,16 +126,20 @@ private val audioOutputChoice = Choice(
     listOf(AudioOutput.NEVER to R.string.opt_never, AudioOutput.BLUETOOTH_ONLY to R.string.opt_bt_only, AudioOutput.ALWAYS to R.string.opt_always),
     { it.audioOutput }, { s, v -> s.copy(audioOutput = v) },
 )
-private val swipeOptions = listOf(
-    SwipeAction.NONE to R.string.opt_off,
-    SwipeAction.AGAIN to R.string.opt_again,
-    SwipeAction.HARD to R.string.opt_hard,
-    SwipeAction.GOOD to R.string.opt_good,
-    SwipeAction.EASY to R.string.opt_easy,
+private val gestureOptions = listOf(
+    GestureAction.NONE to R.string.opt_off,
+    GestureAction.REVEAL to R.string.opt_reveal,
+    GestureAction.UNDO to R.string.opt_undo,
+    GestureAction.AGAIN to R.string.opt_again,
+    GestureAction.HARD to R.string.opt_hard,
+    GestureAction.GOOD to R.string.opt_good,
+    GestureAction.EASY to R.string.opt_easy,
 )
-private val swipeLeftChoice = Choice("swipe_left", R.string.set_swipe_left, swipeOptions, { it.swipeLeft }, { s, v -> s.copy(swipeLeft = v) })
-private val swipeRightChoice = Choice("swipe_right", R.string.set_swipe_right, swipeOptions, { it.swipeRight }, { s, v -> s.copy(swipeRight = v) })
-private val doubleTapChoice = Choice("double_tap", R.string.set_double_tap, swipeOptions, { it.doubleTap }, { s, v -> s.copy(doubleTap = v) })
+private val singleTapChoice = Choice("single_tap", R.string.set_single_tap, gestureOptions, { it.singleTap }, { s, v -> s.copy(singleTap = v) })
+private val doubleTapChoice = Choice("double_tap", R.string.set_double_tap, gestureOptions, { it.doubleTap }, { s, v -> s.copy(doubleTap = v) })
+private val tripleTapChoice = Choice("triple_tap", R.string.set_triple_tap, gestureOptions, { it.tripleTap }, { s, v -> s.copy(tripleTap = v) })
+private val swipeLeftChoice = Choice("swipe_left", R.string.set_swipe_left, gestureOptions, { it.swipeLeftGesture }, { s, v -> s.copy(swipeLeftGesture = v) })
+private val longPressChoice = Choice("long_press", R.string.set_long_press, gestureOptions, { it.longPress }, { s, v -> s.copy(longPress = v) })
 private val mediaChoice = Choice(
     "media", R.string.set_media,
     listOf(MediaMode.ALL to R.string.opt_all, MediaMode.NONE to R.string.opt_none),
@@ -143,7 +151,7 @@ private val ratedNoteChoice = Choice(
     { it.ratedNoteSeconds }, { s, v -> s.copy(ratedNoteSeconds = v) },
 )
 private val choices: List<Choice<*>> =
-    listOf(ratedNoteChoice, fontSizeChoice, extraChoice, audioChoice, audioOutputChoice, swipeLeftChoice, swipeRightChoice, doubleTapChoice, mediaChoice)
+    listOf(ratedNoteChoice, fontSizeChoice, extraChoice, audioChoice, audioOutputChoice, singleTapChoice, doubleTapChoice, tripleTapChoice, swipeLeftChoice, longPressChoice, mediaChoice)
 
 /**
  * Submenus of the settings; title and short description for the overview. The rating bar's own pages at the end
@@ -155,12 +163,12 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     SOUND(R.string.page_sound, R.string.page_sound_summary),
     SYNC(R.string.group_sync, R.string.page_sync_summary),
     DECKS(R.string.group_decks, R.string.page_decks_summary),
+    MORE(R.string.page_more, R.string.page_more_summary),
     BUTTONS(R.string.set_buttons, R.string.page_rating_summary),
     HEIGHT(R.string.set_bar_height, R.string.page_rating_summary),
-    TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
 }
 
-private val barPages = listOf(SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA)
+private val barPages = listOf(SettingsPage.BUTTONS, SettingsPage.HEIGHT)
 
 /** The pages reached from another submenu than the overview, with that submenu. */
 internal val settingsPageParents: Map<String, String> get() = barPages.associate { it.name to SettingsPage.RATING.name }
@@ -212,24 +220,21 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                         onNavigate("settings/page/${SettingsPage.HEIGHT.name}")
                     }
                 }
-                if (s.gradeButtons.isNotEmpty()) item {
-                    NavRow(R.string.set_tap_extra, stringResource(R.string.tap_extra_value, s.gradeTapExtra)) {
-                        onNavigate("settings/page/${SettingsPage.TAPAREA.name}")
-                    }
-                }
                 item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
                 item { Toggle(R.string.set_intervals, s.showIntervals) { v -> store.update { it.copy(showIntervals = v) } } }
                 item { ChoiceRow(ratedNoteChoice, s, onNavigate) }
-                item { ChoiceRow(swipeLeftChoice, s, onNavigate) }
-                item { ChoiceRow(swipeRightChoice, s, onNavigate) }
+                item { ChoiceRow(singleTapChoice, s, onNavigate) }
                 item { ChoiceRow(doubleTapChoice, s, onNavigate) }
+                item { ChoiceRow(tripleTapChoice, s, onNavigate) }
+                item { ChoiceRow(swipeLeftChoice, s, onNavigate) }
+                item { ChoiceRow(longPressChoice, s, onNavigate) }
                 if (s.swipeToRate) item { Note(R.string.set_swipe_hint) }
                 item { Toggle(R.string.set_vibrate_rate, s.vibrateOnRate) { v -> store.update { it.copy(vibrateOnRate = v) } } }
                 item { Toggle(R.string.set_vibrate_done, s.vibrateOnDeckDone) { v -> store.update { it.copy(vibrateOnDeckDone = v) } } }
             }
 
             // Screens of their own, see settingsGraph.
-            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA -> Unit
+            SettingsPage.BUTTONS, SettingsPage.HEIGHT -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }
@@ -273,6 +278,14 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 }
                 item { Note(R.string.set_long_press_hint) }
             }
+
+            SettingsPage.MORE -> {
+                item {
+                    Toggle(R.string.set_dynamic_theme, s.dynamicTheme, R.string.set_dynamic_theme_hint) { v ->
+                        store.update { it.copy(dynamicTheme = v) }
+                    }
+                }
+            }
         }
     }
 }
@@ -287,6 +300,8 @@ private fun ChoiceScreen(choice: Choice<*>, onDone: () -> Unit) {
     SettingsList {
         item { Header(ch.title) }
         items(ch.options) { (value, label) ->
+            val spec = rememberTransformationSpec()
+            val transformation = remember(spec) { SurfaceTransformation(spec) }
             RadioButton(
                 selected = ch.get(s) == value,
                 onSelect = {
@@ -294,8 +309,8 @@ private fun ChoiceScreen(choice: Choice<*>, onDone: () -> Unit) {
                     onDone()
                 },
                 colors = radioColors(),
-                modifier = itemModifier().fillMaxWidth(),
-                transformation = itemTransformation(),
+                modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
+                transformation = transformation,
                 label = { Text(stringResource(label)) },
             )
         }
@@ -313,14 +328,16 @@ private fun DeckPickScreen(decks: List<DeckTreeNode>) {
         item { Note(R.string.hidden_decks_hint) }
         items(decks, key = { it.deckId }) { deck ->
             val indent = 8.dp * (deck.level - 1)
+            val spec = rememberTransformationSpec()
+            val transformation = remember(spec) { SurfaceTransformation(spec) }
             SwitchButton(
                 checked = deck.deckId in s.hiddenDecks,
                 onCheckedChange = {
                     store.update { it.copy(hiddenDecks = it.hiddenDecks.toggle(deck.deckId)) }
                 },
                 colors = switchColors(),
-                modifier = itemModifier(indent).fillMaxWidth().padding(start = indent),
-                transformation = itemTransformation(indent),
+                modifier = Modifier.transformedHeight(this, spec).fillMaxWidth().padding(start = indent),
+                transformation = transformation,
                 label = { Text(deck.name, maxLines = 2) },
             )
         }
@@ -351,7 +368,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 Account.BuiltIn -> stringResource(R.string.account_built_in)
                 Account.SignedOut -> stringResource(R.string.account_signed_out)
             }
-            ListText(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
         item { Field(R.string.field_server, server, KeyboardType.Uri) { server = it } }
         item { Field(R.string.field_user, user, KeyboardType.Email) { user = it } }
@@ -360,8 +377,10 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 password = it
             }
         }
-        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
+        error?.let { msg -> item { Text(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
         item {
+            val spec = rememberTransformationSpec()
+            val transformation = remember(spec) { SurfaceTransformation(spec) }
             Button(
                 onClick = {
                     busy = true
@@ -386,13 +405,15 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 enabled = !busy && user.isNotBlank() && password.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.background),
                 // Slightly narrower than the fields above, label centered (issue #37).
-                modifier = itemModifier().fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
-                transformation = itemTransformation(),
+                modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
+                transformation = transformation,
                 label = { Text(stringResource(if (busy) R.string.signing_in else R.string.sign_in), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
             )
         }
         if (account != Account.SignedOut) {
             item {
+                val spec = rememberTransformationSpec()
+                val transformation = remember(spec) { SurfaceTransformation(spec) }
                 Button(
                     onClick = {
                         scope.launch {
@@ -402,8 +423,8 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                     },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.again),
-                    modifier = itemModifier().fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
-                    transformation = itemTransformation(),
+                    modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
+                    transformation = transformation,
                     label = { Text(stringResource(R.string.sign_out), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
                 )
             }
@@ -415,6 +436,8 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
 private fun TransformingLazyColumnItemScope.ShowTipsAgain() {
     val c = LocalAnkiColors.current
     val context = LocalContext.current
+    val spec = rememberTransformationSpec()
+    val transformation = remember(spec) { SurfaceTransformation(spec) }
     var done by remember { mutableStateOf(false) }
     Button(
         onClick = {
@@ -422,8 +445,8 @@ private fun TransformingLazyColumnItemScope.ShowTipsAgain() {
             done = true
         },
         colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text, secondaryContentColor = c.accent),
-        modifier = itemModifier().fillMaxWidth(),
-        transformation = itemTransformation(),
+        modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
+        transformation = transformation,
         secondaryLabel = if (done) ({ Text(stringResource(R.string.tips_reset_done), maxLines = 2) }) else null,
         label = { Text(stringResource(R.string.set_show_tips)) },
     )
@@ -434,17 +457,27 @@ private fun TransformingLazyColumnItemScope.ShowTipsAgain() {
 /** Width of the sign-in/sign-out buttons relative to the list width. */
 private const val ACCOUNT_BUTTON_WIDTH = 0.85f
 
-/** Common frame for all settings pages: round list with crown and scroll indicator (RoundList.kt). */
+/** Common frame for all settings pages using ScreenScaffold and TransformingLazyColumn. */
 @Composable
 internal fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
-    RoundList(rememberTransformingLazyColumnState(), content = content)
+    val state = rememberTransformingLazyColumnState()
+    ScreenScaffold(
+        scrollState = state,
+        modifier = Modifier.fillMaxSize().background(LocalAnkiColors.current.background),
+    ) { contentPadding ->
+        TransformingLazyColumn(
+            state = state,
+            contentPadding = withCenterBottomPadding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
+    }
 }
 
 @Composable
 internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
-    // Looks like Wear's ListHeader, but as a plain text item: only lines that would reach the round edge shrink
-    // (ListHeader would shrink with the whole row width at the top of the page).
-    ListText(
+    Text(
         stringResource(title),
         color = LocalAnkiColors.current.text,
         style = MaterialTheme.typography.titleMedium,
@@ -458,7 +491,7 @@ internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
 @Composable
 private fun TransformingLazyColumnItemScope.Group(@StringRes title: Int) {
     val c = LocalAnkiColors.current
-    ListText(
+    Text(
         stringResource(title),
         color = c.accent,
         fontSize = 13.sp,
@@ -468,7 +501,7 @@ private fun TransformingLazyColumnItemScope.Group(@StringRes title: Int) {
 
 @Composable
 internal fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
-    ListText(
+    Text(
         stringResource(text),
         color = LocalAnkiColors.current.textDim,
         fontSize = 11.sp,
@@ -480,7 +513,7 @@ internal fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
 /** A note that must not be missed: larger and in the warning colour. */
 @Composable
 internal fun TransformingLazyColumnItemScope.Warning(@StringRes text: Int) {
-    ListText(
+    Text(
         stringResource(text),
         color = LocalAnkiColors.current.again,
         fontSize = 13.sp,
@@ -491,12 +524,14 @@ internal fun TransformingLazyColumnItemScope.Warning(@StringRes text: Int) {
 
 @Composable
 private fun TransformingLazyColumnItemScope.Toggle(@StringRes label: Int, checked: Boolean, @StringRes hint: Int? = null, onChange: (Boolean) -> Unit) {
+    val spec = rememberTransformationSpec()
+    val transformation = remember(spec) { SurfaceTransformation(spec) }
     SwitchButton(
         checked = checked,
         onCheckedChange = onChange,
         colors = switchColors(),
-        modifier = itemModifier().fillMaxWidth(),
-        transformation = itemTransformation(),
+        modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
+        transformation = transformation,
         // Show hints completely instead of cutting off with "…".
         secondaryLabel = hint?.let { { Text(stringResource(it), maxLines = 4) } },
         label = { Text(stringResource(label)) },
@@ -511,11 +546,13 @@ private fun TransformingLazyColumnItemScope.ChoiceRow(choice: Choice<*>, s: AppS
 @Composable
 private fun TransformingLazyColumnItemScope.NavRow(@StringRes label: Int, value: String, onClick: () -> Unit) {
     val c = LocalAnkiColors.current
+    val spec = rememberTransformationSpec()
+    val transformation = remember(spec) { SurfaceTransformation(spec) }
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text, secondaryContentColor = c.accent),
-        modifier = itemModifier().fillMaxWidth(),
-        transformation = itemTransformation(),
+        modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
+        transformation = transformation,
         secondaryLabel = { Text(value, maxLines = 2) },
         label = { Text(stringResource(label)) },
     )
@@ -535,15 +572,13 @@ private fun TransformingLazyColumnItemScope.Field(
     onChange: (String) -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    // Only as small as the round edge requires: a shrunken field makes the value hard to read.
-    val t = itemTransformation(wearShrink = false)
+    val spec = rememberTransformationSpec()
     val shape = RoundedCornerShape(15.dp)
-    // Label and field shrink together towards the round edge.
-    androidx.compose.foundation.layout.Column(itemModifier(wearShrink = false).fillMaxWidth().transformedContainer(t)) {
-        Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
+    androidx.compose.foundation.layout.Column(Modifier.transformedHeight(this, spec).fillMaxWidth()) {
+        Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().background(c.surface, shape).clip(shape).transformedContent(t),
+            modifier = Modifier.fillMaxWidth().background(c.surface, shape).clip(shape),
         ) {
             // Tapping opens the watch keyboard. The padding is part of the field, so the whole pill (~40 dp high)
             // takes the tap; Compose extends the touch target of both field and eye button vertically to 48 dp
@@ -552,7 +587,7 @@ private fun TransformingLazyColumnItemScope.Field(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = c.text, fontSize = 14.sp),
+                textStyle = TextStyle(color = c.text, fontSize = 14.sp, fontFamily = GoogleSansFlex),
                 cursorBrush = SolidColor(c.accent),
                 visualTransformation = if (shown == false) PasswordVisualTransformation() else VisualTransformation.None,
                 // The keyboard stays the password keyboard and autocorrect stays off while the password is shown.

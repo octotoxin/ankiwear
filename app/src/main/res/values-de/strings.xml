@@ -14,7 +14,7 @@
     <string name="unknown_sync">Unbekanntes Sync-Ergebnis: %1$s</string>
 
     <string name="settings">Einstellungen</string>
-    <string name="open_settings">⚙ Einstellungen</string>
+    <string name="open_settings">Einstellungen</string>
     <string name="group_sync">Abgleich</string>
     <string name="group_decks">Deckliste</string>
     <string name="set_font_size">Textgröße der Karte</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Nach links wischen bewertet mit</string>
     <string name="set_swipe_right">Nach rechts wischen bewertet mit</string>
     <string name="set_double_tap">Doppeltippen bewertet mit</string>
+    <string name="set_single_tap">Einfachtipp</string>
+    <string name="set_triple_tap">Dreifachtipp</string>
+    <string name="set_long_press">Gedrückt halten</string>
+    <string name="opt_reveal">Antwort zeigen</string>
+    <string name="opt_undo">Bewertung rückgängig</string>
     <string name="set_swipe_hint">Wischen bewertet auf der Antwortseite. Vom linken Rand wischen geht zurück.</string>
     <string name="opt_again">Nochmal</string>
     <string name="opt_hard">Schwer</string>
@@ -122,6 +127,7 @@
     <string name="close">Schließen</string>
     <string name="zoom_hint">Krone drehen zum Zoomen</string>
     <string name="done_title">Geschafft!</string>
+    <string name="deck_finished">Stapel fertig</string>
     <string name="nothing_due">Heute nichts fällig</string>
     <string name="back_to_decks">Zur Deckliste</string>
     <string name="legend_new">Neu</string>
@@ -195,4 +201,8 @@
     <string name="setup_bad_message">Das hat nicht geklappt</string>
     <string name="setup_bad_server">Die Serveradresse ist ungültig. Neuen Code anzeigen und Adresse prüfen.</string>
     <string name="setup_update_app">Aktualisiere Wristcards auf der Uhr</string>
+    <string name="set_dynamic_theme">Dynamisches Design</string>
+    <string name="set_dynamic_theme_hint">Aus: Anki-Farben verwenden</string>
+    <string name="page_more">Mehr</string>
+    <string name="page_more_summary">Design</string>
 </resources>

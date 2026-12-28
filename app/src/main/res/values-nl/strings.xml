@@ -14,7 +14,7 @@
     <string name="unknown_sync">Onbekend sync-resultaat: %1$s</string>
 
     <string name="settings">Instellingen</string>
-    <string name="open_settings">⚙ Instellingen</string>
+    <string name="open_settings">Instellingen</string>
     <string name="group_sync">Sync</string>
     <string name="group_decks">Stapellijst</string>
     <string name="set_font_size">Tekstgrootte kaart</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Naar links vegen</string>
     <string name="set_swipe_right">Naar rechts vegen</string>
     <string name="set_double_tap">Dubbeltikken</string>
+    <string name="set_single_tap">Enkele tik</string>
+    <string name="set_triple_tap">Driedubbele tik</string>
+    <string name="set_long_press">Ingedrukt houden</string>
+    <string name="opt_reveal">Antwoord tonen</string>
+    <string name="opt_undo">Beoordeling ongedaan maken</string>
     <string name="set_swipe_hint">Vegen beoordeelt op de antwoordzijde. Veeg vanaf de linkerrand om terug te gaan.</string>
     <string name="opt_again">Opnieuw</string>
     <string name="opt_hard">Moeilijk</string>
@@ -122,6 +127,7 @@
     <string name="close">Sluiten</string>
     <string name="zoom_hint">Draai de kroon om te zoomen</string>
     <string name="done_title">Klaar!</string>
+    <string name="deck_finished">Set voltooid</string>
     <string name="nothing_due">Vandaag niets te doen</string>
     <string name="back_to_decks">Naar de stapels</string>
     <string name="legend_new">Nieuw</string>
@@ -195,4 +201,8 @@
     <string name="setup_bad_message">Dat is niet gelukt</string>
     <string name="setup_bad_server">Het serveradres is ongeldig. Toon een nieuwe code en controleer het adres.</string>
     <string name="setup_update_app">Werk Wristcards bij op het horloge</string>
+    <string name="set_dynamic_theme">Dynamisch thema</string>
+    <string name="set_dynamic_theme_hint">Uit: Anki-kleuren gebruiken</string>
+    <string name="page_more">Meer</string>
+    <string name="page_more_summary">Thema</string>
 </resources>

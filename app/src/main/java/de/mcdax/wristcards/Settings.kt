@@ -21,6 +21,12 @@ enum class AudioOutput { NEVER, BLUETOOTH_ONLY, ALWAYS }
 /** What a swipe across or a double tap on the revealed card does. */
 enum class SwipeAction { NONE, AGAIN, HARD, GOOD, EASY }
 
+/** What a configurable study gesture does. */
+enum class GestureAction { NONE, REVEAL, UNDO, AGAIN, HARD, GOOD, EASY }
+
+/** Whether this gesture action gives a card rating. */
+val GestureAction.isRating: Boolean get() = this == GestureAction.AGAIN || this == GestureAction.HARD || this == GestureAction.GOOD || this == GestureAction.EASY
+
 /** The four ratings, in Anki's order: the ordinal is the index ReviewSession.rate and the intervals use. */
 enum class Grade { AGAIN, HARD, GOOD, EASY }
 
@@ -40,14 +46,18 @@ data class AppSettings(
     val audioOutput: AudioOutput = AudioOutput.ALWAYS,
     val vibrateOnRate: Boolean = true,
     val vibrateOnDeckDone: Boolean = true,
-    // Swipe left = Again, right = Good
-    val swipeLeft: SwipeAction = SwipeAction.AGAIN,
-    val swipeRight: SwipeAction = SwipeAction.GOOD,
+    // Swipe left = Again, right = Good (disabled by default; replaced by configurable gestures below)
+    val swipeLeft: SwipeAction = SwipeAction.NONE,
+    val swipeRight: SwipeAction = SwipeAction.NONE,
     // Short overlay after every rating, with undo
     // Seconds the rating toast with undo stays visible; 0 = off.
     val ratedNoteSeconds: Int = 3,
-    // Rating a double tap on the answer gives; NONE = taps are not watched at all
-    val doubleTap: SwipeAction = SwipeAction.NONE,
+    // Configurable study gestures
+    val singleTap: GestureAction = GestureAction.NONE,
+    val doubleTap: GestureAction = GestureAction.REVEAL,
+    val tripleTap: GestureAction = GestureAction.UNDO,
+    val swipeLeftGesture: GestureAction = GestureAction.NONE,
+    val longPress: GestureAction = GestureAction.NONE,
     // Rating buttons from left to right, each at most once; empty = no rating bar
     val gradeButtons: List<Grade> = Grade.entries,
     // Height of the rating bar in dp, within GRADE_BAR_HEIGHTS
@@ -65,6 +75,8 @@ data class AppSettings(
     val lockOrientation: Boolean = false,
     // Android watches without Wear OS: hide the system status bar (swipe from the top shows it briefly)
     val hideStatusBar: Boolean = false,
+    // Use the device dynamic color scheme; off = Anki theme
+    val dynamicTheme: Boolean = true,
     // Sync; all triggers off = manual only (tap/pull down)
     val syncOnOpen: Boolean = true,
     val syncOnDeckExit: Boolean = true,
@@ -86,9 +98,10 @@ data class AppSettings(
     val toggledDecks: Set<Long> = emptySet(),
 ) {
     val manualSyncOnly: Boolean get() = !syncOnOpen && !syncOnDeckExit && !backgroundSync
-    val swipeToRate: Boolean get() = swipeLeft != SwipeAction.NONE || swipeRight != SwipeAction.NONE
+    val swipeToRate: Boolean get() = swipeLeft != SwipeAction.NONE || swipeRight != SwipeAction.NONE || swipeLeftGesture.isRating
     /** Whether anything on the answer side gives a rating (TalkBack always can, see ReviewScreen). */
-    val canRate: Boolean get() = gradeButtons.isNotEmpty() || swipeToRate || doubleTap != SwipeAction.NONE
+    val canRate: Boolean get() = gradeButtons.isNotEmpty() || swipeToRate ||
+        singleTap.isRating || doubleTap.isRating || tripleTap.isRating || longPress.isRating
 
     fun isCollapsed(deckId: Long) = collapseSubdecks != (deckId in toggledDecks)
 }
@@ -138,7 +151,11 @@ class SettingsStore private constructor(context: Context) {
             .putString("swipeLeft", s.swipeLeft.name)
             .putString("swipeRight", s.swipeRight.name)
             .putInt("ratedNoteSeconds", s.ratedNoteSeconds)
-            .putString("doubleTap", s.doubleTap.name)
+            .putString("singleTap", s.singleTap.name)
+            .putString("doubleTapAction", s.doubleTap.name)
+            .putString("tripleTap", s.tripleTap.name)
+            .putString("swipeLeftGesture", s.swipeLeftGesture.name)
+            .putString("longPress", s.longPress.name)
             .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
             .putInt("gradeBarHeight", s.gradeBarHeight)
             .putInt("gradeTapExtra", s.gradeTapExtra)
@@ -151,6 +168,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("keepScreenOn", s.keepScreenOn)
             .putBoolean("lockOrientation", s.lockOrientation)
             .putBoolean("hideStatusBar", s.hideStatusBar)
+            .putBoolean("dynamicTheme", s.dynamicTheme)
             .putBoolean("syncOnOpen", s.syncOnOpen)
             .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
             .putBoolean("backgroundSync", s.backgroundSync)
@@ -196,7 +214,11 @@ private fun read(p: SharedPreferences): AppSettings {
         // Older switch "swipeFeedback" = false meant no toast.
         ratedNoteSeconds = if (!p.contains("ratedNoteSeconds") && !p.getBoolean("swipeFeedback", true)) 0
             else p.getInt("ratedNoteSeconds", d.ratedNoteSeconds),
-        doubleTap = enum("doubleTap", d.doubleTap, SwipeAction.entries.toTypedArray()),
+        singleTap = enum("singleTap", d.singleTap, GestureAction.entries.toTypedArray()),
+        doubleTap = enum("doubleTapAction", d.doubleTap, GestureAction.entries.toTypedArray()),
+        tripleTap = enum("tripleTap", d.tripleTap, GestureAction.entries.toTypedArray()),
+        swipeLeftGesture = enum("swipeLeftGesture", d.swipeLeftGesture, GestureAction.entries.toTypedArray()),
+        longPress = enum("longPress", d.longPress, GestureAction.entries.toTypedArray()),
         gradeButtons = parseGradeButtons(p.getString("gradeButtons", null), twoButtons = p.getBoolean("twoButtons", false)),
         gradeBarHeight = p.getInt("gradeBarHeight", d.gradeBarHeight).coerceIn(GRADE_BAR_HEIGHTS),
         gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
@@ -209,6 +231,7 @@ private fun read(p: SharedPreferences): AppSettings {
         // so everyone starts with the new default: follow the system.
         lockOrientation = p.getBoolean("lockOrientation", d.lockOrientation),
         hideStatusBar = p.getBoolean("hideStatusBar", d.hideStatusBar),
+        dynamicTheme = p.getBoolean("dynamicTheme", d.dynamicTheme),
         syncOnOpen = p.getBoolean("syncOnOpen", d.syncOnOpen),
         syncOnDeckExit = p.getBoolean("syncOnDeckExit", d.syncOnDeckExit),
         backgroundSync = p.getBoolean("backgroundSync", d.backgroundSync),

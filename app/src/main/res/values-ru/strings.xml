@@ -14,7 +14,7 @@
     <string name="unknown_sync">Неизвестный результат синхронизации: %1$s</string>
 
     <string name="settings">Настройки</string>
-    <string name="open_settings">⚙ Настройки</string>
+    <string name="open_settings">Настройки</string>
     <string name="group_sync">Синхронизация</string>
     <string name="group_decks">Список колод</string>
     <string name="set_font_size">Размер текста карточки</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Свайп влево</string>
     <string name="set_swipe_right">Свайп вправо</string>
     <string name="set_double_tap">Двойное нажатие</string>
+    <string name="set_single_tap">Одиночное касание</string>
+    <string name="set_triple_tap">Тройное касание</string>
+    <string name="set_long_press">Удержание</string>
+    <string name="opt_reveal">Показать ответ</string>
+    <string name="opt_undo">Отменить оценку</string>
     <string name="set_swipe_hint">Свайпы оценивают на стороне ответа. Свайп от левого края — назад.</string>
     <string name="opt_again">Снова</string>
     <string name="opt_hard">Трудно</string>
@@ -126,6 +131,7 @@
     <string name="close">Закрыть</string>
     <string name="zoom_hint">Вращайте колёсико для масштаба</string>
     <string name="done_title">Готово!</string>
+    <string name="deck_finished">Колода завершена</string>
     <string name="nothing_due">На сегодня ничего нет</string>
     <string name="back_to_decks">К колодам</string>
     <string name="legend_new">Новые</string>
@@ -201,4 +207,8 @@
     <string name="setup_bad_message">Не получилось</string>
     <string name="setup_bad_server">Неверный адрес сервера. Покажите новый код и проверьте адрес.</string>
     <string name="setup_update_app">Обновите Wristcards на часах</string>
+    <string name="set_dynamic_theme">Динамическая тема</string>
+    <string name="set_dynamic_theme_hint">Выкл.: использовать цвета Anki</string>
+    <string name="page_more">Ещё</string>
+    <string name="page_more_summary">Тема</string>
 </resources>

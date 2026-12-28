@@ -14,7 +14,7 @@
     <string name="unknown_sync">Risultato di sincronizzazione sconosciuto: %1$s</string>
 
     <string name="settings">Impostazioni</string>
-    <string name="open_settings">⚙ Impostazioni</string>
+    <string name="open_settings">Impostazioni</string>
     <string name="group_sync">Sincronizzazione</string>
     <string name="group_decks">Elenco mazzi</string>
     <string name="set_font_size">Dimensione testo carta</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Scorri a sinistra</string>
     <string name="set_swipe_right">Scorri a destra</string>
     <string name="set_double_tap">Doppio tocco</string>
+    <string name="set_single_tap">Tocco singolo</string>
+    <string name="set_triple_tap">Triplo tocco</string>
+    <string name="set_long_press">Tieni premuto</string>
+    <string name="opt_reveal">Mostra risposta</string>
+    <string name="opt_undo">Annulla valutazione</string>
     <string name="set_swipe_hint">Lo scorrimento valuta sul lato risposta. Scorri dal bordo sinistro per tornare indietro.</string>
     <string name="opt_again">Ancora</string>
     <string name="opt_hard">Difficile</string>
@@ -124,6 +129,7 @@
     <string name="close">Chiudi</string>
     <string name="zoom_hint">Ruota la corona per ingrandire</string>
     <string name="done_title">Fatto!</string>
+    <string name="deck_finished">Mazzo completato</string>
     <string name="nothing_due">Niente da ripassare oggi</string>
     <string name="back_to_decks">Torna ai mazzi</string>
     <string name="legend_new">Nuove</string>
@@ -197,4 +203,8 @@
     <string name="setup_bad_message">Non ha funzionato</string>
     <string name="setup_bad_server">L\'indirizzo del server non è valido. Mostra un nuovo codice e controlla l\'indirizzo.</string>
     <string name="setup_update_app">Aggiorna Wristcards sull\'orologio</string>
+    <string name="set_dynamic_theme">Tema dinamico</string>
+    <string name="set_dynamic_theme_hint">Disattivato: usa i colori Anki</string>
+    <string name="page_more">Altro</string>
+    <string name="page_more_summary">Tema</string>
 </resources>

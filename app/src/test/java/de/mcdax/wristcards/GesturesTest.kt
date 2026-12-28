@@ -167,4 +167,32 @@ class GesturesTest {
     @Test fun `without double tap a tap always reveals at once`() {
         assertTrue(Gestures.tapReveals(doubleTap = false, sinceRatingMs = 0))
     }
+
+    private fun triple(first: Gestures.Tap?, second: Gestures.Tap?, third: Gestures.Tap, ratedAt: Long = 0) =
+        Gestures.isTripleTap(first, second, third, ratedAt, maxDistance = 96f)
+
+    @Test fun `three quick taps in the same place are a triple tap`() {
+        assertTrue(triple(tap(2000), tap(2200), tap(2400)))
+        assertTrue(triple(tap(2000), tap(2200, x = 240f, y = 220f), tap(2400, x = 260f, y = 240f)))
+    }
+
+    @Test fun `fewer taps, slow gaps, distant taps and long presses are no triple tap`() {
+        assertFalse(triple(null, tap(2200), tap(2400)))
+        assertFalse(triple(tap(2000), null, tap(2400)))
+        // Slow gap between second and third tap.
+        assertFalse(triple(tap(2000), tap(2200), tap(2561)))
+        // Bouncing contact (too short gap).
+        assertFalse(triple(tap(2000), tap(2200), tap(2290)))
+        // Third tap too far from the first tap even if close to the second.
+        assertFalse(triple(tap(2000, x = 200f), tap(2200, x = 260f), tap(2400, x = 320f)))
+        // One of the taps is a long press.
+        assertFalse(triple(tap(2000, length = 500), tap(2700), tap(2900)))
+        assertFalse(triple(tap(2000), tap(2200, length = 500), tap(2900)))
+        assertFalse(triple(tap(2000), tap(2200), tap(2400, length = 500)))
+    }
+
+    @Test fun `triple taps starting in the rating lock are ignored`() {
+        assertFalse(triple(tap(2000), tap(2200), tap(2400), ratedAt = 2000 - RATE_LOCK_MS + 1))
+        assertTrue(triple(tap(2000), tap(2200), tap(2400), ratedAt = 2000 - RATE_LOCK_MS))
+    }
 }

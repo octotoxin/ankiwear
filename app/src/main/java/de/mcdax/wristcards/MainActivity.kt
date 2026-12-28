@@ -8,18 +8,21 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -107,11 +110,16 @@ class MainActivity : ComponentActivity() {
             SettingsStore.get(applicationContext).flow.map { it.hideStatusBar }.distinctUntilChanged().collect { applyStatusBar(it) }
         }
         setContent {
-            AnkiTheme(themeVariants[variant]) {
+            val settings by SettingsStore.get(applicationContext).flow.collectAsState()
+            val colors = if (settings.dynamicTheme) themeVariants[variant] else ankiTheme
+            AnkiTheme(colors, dynamic = settings.dynamicTheme) {
                 // From Android 15 the window also covers the area behind the status and navigation bar. Wear OS has
                 // neither (the insets are zero, nothing changes there); Android watches without Wear OS do, and
                 // the bars would sit on top of the screen titles and the rating buttons.
-                Box(Modifier.fillMaxSize().background(LocalAnkiColors.current.background).windowInsetsPadding(WindowInsets.systemBars)) {
+                AppScaffold(
+                    modifier = Modifier.fillMaxSize().background(LocalAnkiColors.current.background).windowInsetsPadding(WindowInsets.systemBars),
+                    timeText = { TimeText() },
+                ) {
                     App(startup, openDeck, previewCard, openRoute, restoring = savedInstanceState != null, onReady = { contentReady = true })
                 }
             }

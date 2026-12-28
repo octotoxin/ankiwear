@@ -22,6 +22,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,8 +50,11 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 
 // The settings pages of the rating bar. All show the real bar, in its real size and place, as a live preview.
 
@@ -72,22 +76,23 @@ internal fun GradeButtonsScreen() {
     val store = remember { SettingsStore.get(context) }
     val s by store.flow.collectAsState()
     val c = LocalAnkiColors.current
-    val spec = gradeBarSpec(s)
-    val pressed = rememberPressedGrade()
-    val barHeight = gradeBarClearance(spec)
-    // The preview takes the taps on it, so none reaches a switch hidden behind the bar.
-    Box(Modifier.fillMaxSize().gradeBarTaps(spec, enabled = true, pressed) {}) {
+    var previewIndex by remember { mutableIntStateOf(0) }
+    val previewGrade = if (s.gradeButtons.isEmpty()) null else s.gradeButtons[previewIndex % s.gradeButtons.size]
+    val previewClearance = (s.gradeBarHeight + 28).dp
+    Box(Modifier.fillMaxSize()) {
         SettingsList {
             item { Header(R.string.set_buttons) }
             item { Note(R.string.buttons_order_hint) }
             items(Grade.entries, key = { it.name }) { grade ->
                 val position = s.gradeButtons.indexOf(grade)
+                val spec = rememberTransformationSpec()
+                val transformation = remember(spec) { SurfaceTransformation(spec) }
                 SwitchButton(
                     checked = position >= 0,
                     onCheckedChange = { store.update { it.copy(gradeButtons = it.gradeButtons.toggle(grade)) } },
                     colors = switchColors(),
-                    modifier = itemModifier().fillMaxWidth(),
-                    transformation = itemTransformation(),
+                    modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
+                    transformation = transformation,
                     // Always there, so the rows keep their height and stay under the finger.
                     secondaryLabel = {
                         Text(if (position >= 0) stringResource(R.string.buttons_position, position + 1) else stringResource(R.string.opt_off))
@@ -96,29 +101,36 @@ internal fun GradeButtonsScreen() {
                 )
             }
             if (s.gradeButtons.isNotEmpty()) item {
+                val spec = rememberTransformationSpec()
+                val transformation = remember(spec) { SurfaceTransformation(spec) }
                 Button(
                     onClick = { store.update { it.copy(gradeButtons = emptyList()) } },
                     colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text),
-                    modifier = itemModifier().fillMaxWidth(),
-                    transformation = itemTransformation(),
+                    modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
+                    transformation = transformation,
                     label = { Text(stringResource(R.string.buttons_all_off), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
                 )
             }
             if (!s.canRate) item { Warning(R.string.cannot_rate) }
-            // The last row can be scrolled above the bar.
-            if (spec.count > 0) item { Spacer(Modifier.height(barHeight)) }
+            // The last row can be scrolled above the button.
+            if (s.gradeButtons.isNotEmpty()) item { Spacer(Modifier.height(previewClearance)) }
         }
-        if (spec.count > 0) {
+        if (previewGrade != null) {
             Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barHeight + 12.dp)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(previewClearance + 12.dp)
                     .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to c.background.copy(alpha = 0.85f), 1f to c.background)),
             )
-            PreviewBar(s, spec, pressed)
+            PreviewEdgeButton(
+                s,
+                previewGrade,
+                onClick = { previewIndex = (previewIndex + 1) % s.gradeButtons.size },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
 
-/** Height of the rating bar; the bar below follows at once. */
+/** Height of the rating button; the preview below follows at once. */
 @Composable
 internal fun GradeBarHeightScreen() = BarStepScreen(
     title = R.string.set_bar_height,
@@ -130,20 +142,7 @@ internal fun GradeBarHeightScreen() = BarStepScreen(
     set = { s, v -> s.copy(gradeBarHeight = v) },
 )
 
-/** How far above the bar taps still count for its buttons. Only here that room is drawn, and it lights up when tapped. */
-@Composable
-internal fun GradeTapExtraScreen() = BarStepScreen(
-    title = R.string.set_tap_extra,
-    value = R.string.tap_extra_value,
-    less = R.string.tap_extra_smaller,
-    more = R.string.tap_extra_larger,
-    range = GRADE_TAP_EXTRAS,
-    get = { it.gradeTapExtra },
-    set = { s, v -> s.copy(gradeTapExtra = v) },
-    showTapExtra = true,
-)
-
-/** A size of the rating bar in dp: minus and plus or the crown, one dp at a time, above the bar itself. */
+/** A size of the rating button in dp: minus and plus or the crown, one dp at a time, above the button itself. */
 @Composable
 private fun BarStepScreen(
     @StringRes title: Int,
@@ -153,14 +152,12 @@ private fun BarStepScreen(
     range: IntRange,
     get: (AppSettings) -> Int,
     set: (AppSettings, Int) -> AppSettings,
-    showTapExtra: Boolean = false,
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     val s by store.flow.collectAsState()
     val c = LocalAnkiColors.current
-    val spec = gradeBarSpec(s)
-    val pressed = rememberPressedGrade()
+    val previewGrade = s.gradeButtons.firstOrNull() ?: Grade.GOOD
     val round = LocalConfiguration.current.isScreenRound
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -169,7 +166,6 @@ private fun BarStepScreen(
     fun step(steps: Int) = store.update { set(it, stepWithin(range, get(it), steps)) }
     Box(
         Modifier.fillMaxSize().background(c.background)
-            .gradeBarTaps(spec, enabled = true, pressed) {}
             .onRotaryScrollEvent {
                 val (steps, rest) = crownSteps(turned + it.verticalScrollPixels, perStep)
                 turned = rest
@@ -189,7 +185,7 @@ private fun BarStepScreen(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = if (round) 26.dp else 16.dp)
                 .fillMaxWidth(if (round) 0.62f else 0.9f).semantics { heading() },
         )
-        // Above the middle: at the largest height the ends of the arc reach up to the middle of the display.
+        // Above the middle: at the largest height the edge button sits below.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -206,7 +202,7 @@ private fun BarStepScreen(
             )
             StepButton("+", stringResource(more), enabled = get(s) < range.last) { step(1) }
         }
-        PreviewBar(s, spec, pressed, showTapExtra)
+        PreviewEdgeButton(s, previewGrade, onClick = {}, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -217,11 +213,18 @@ private fun StepButton(sign: String, description: String, enabled: Boolean, onCl
     }
 }
 
-/** The rating bar as on a card, with sample intervals. */
+/** The scroll-driven edge button as on a card, with sample intervals. */
 @Composable
-private fun PreviewBar(s: AppSettings, spec: GradeBarSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false) {
-    GradeBar(
-        s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
-        showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed, showTapExtra = showTapExtra,
+private fun PreviewEdgeButton(s: AppSettings, grade: Grade, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val intervals = stringResource(R.string.sample_intervals).split(' ')
+    ScrollGradeButton(
+        grade = grade,
+        interval = intervals.getOrElse(grade.ordinal) { "" },
+        showLabels = s.showButtonLabels,
+        showIntervals = s.showIntervals,
+        enabled = true,
+        onRate = { onClick() },
+        modifier = modifier,
+        heightDp = s.gradeBarHeight,
     )
 }

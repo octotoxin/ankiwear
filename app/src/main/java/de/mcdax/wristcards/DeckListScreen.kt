@@ -2,6 +2,8 @@ package de.mcdax.wristcards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,27 +15,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.delay
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -41,17 +36,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.minimumInteractiveComponentSize
+import androidx.wear.compose.material3.PullToRefreshBox
+import androidx.wear.compose.material3.PullToRefreshDefaults
+import androidx.wear.compose.material3.PullToRefreshState
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.TransformationSpec
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import anki.decks.DeckTreeNode
 
 @Composable
@@ -83,25 +87,9 @@ internal fun DeckList(
         else -> null
     }
 
-    // Pulling down at the top of the list triggers a sync.
-    val density = LocalDensity.current
-    val threshold = with(density) { 56.dp.toPx() }
-    var pull by remember { mutableFloatStateOf(0f) }
-    val pullConnection = remember(onSync) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && available.y > 0f) pull += available.y
-                else if (consumed.y < 0f) pull = 0f
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pull >= threshold) onSync()
-                pull = 0f
-                return Velocity.Zero
-            }
-        }
-    }
+    // Pulling down at the top of the list triggers a sync using the Wear OS Material loading indicator.
+    val pullToRefreshState = remember { PullToRefreshState() }
+    val syncing = sync == SyncState.Running
 
     // Second stage of the conflict prompt: uploading overwrites the server.
     var confirmUpload by remember { mutableStateOf(false) }
@@ -122,67 +110,101 @@ internal fun DeckList(
         }
     }
     TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
-    RoundList(listState, Modifier.nestedScroll(pullConnection), focused = !tipVisible) {
+    PullToRefreshBox(
+        isRefreshing = syncing,
+        onRefresh = onSync,
+        state = pullToRefreshState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = syncing,
+                containerColor = MaterialTheme.colorScheme.tertiary,
+                color = MaterialTheme.colorScheme.onTertiary,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
+    ) {
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(
+        scrollState = listState,
+        modifier = Modifier.fillMaxSize().background(c.background),
+        edgeButton = {
+            EdgeButton(
+                onClick = onSettings,
+                buttonSize = EdgeButtonSize.Small,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                ),
+                modifier = Modifier.scrollable(
+                    listState,
+                    orientation = Orientation.Vertical,
+                    reverseDirection = true,
+                    overscrollEffect = rememberOverscrollEffect(),
+                ),
+            ) {
+                Text(
+                    stringResource(R.string.open_settings),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
+        },
+    ) { contentPadding ->
+    TransformingLazyColumn(
+        state = listState,
+        contentPadding = withCenterBottomPadding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
         item {
-            val ready = pull >= threshold
             val (label, color) = when {
-                ready -> stringResource(R.string.release_to_sync) to c.accent
-                sync == SyncState.Running -> stringResource(R.string.syncing) to c.accent
                 sync == SyncState.Done -> stringResource(R.string.synced) to c.accent
                 sync is SyncState.Failed -> stringResource(R.string.sync_failed) to c.again
                 sync == SyncState.NeedsConfirmation -> stringResource(R.string.sync_paused) to c.again
                 else -> stringResource(R.string.sync) to c.textDim
             }
-            // While syncing, three dots fill up one after another: a static "…" looked like any other line of text.
-            // The not yet shown dots are transparent, so the label keeps its width and does not jump.
-            val dots = if (sync == SyncState.Running && !ready) syncDots() else -1
-            val shown = if (dots < 0) AnnotatedString(label) else buildAnnotatedString {
-                append(label.trimEnd('…', '.', ' '))
-                for (i in 1..3) withStyle(SpanStyle(color = if (i <= dots) color else Color.Transparent)) { append('.') }
-            }
-            ListText(
-                shown,
+            Text(
+                label,
                 color = color,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
-                // Wraps on small displays; centered lines stay inside the round top edge.
                 textAlign = TextAlign.Center,
                 modifier = Modifier
-                    // Moves along visibly when pulling down.
-                    .padding(top = with(density) { pull.coerceAtMost(threshold * 1.2f).toDp() } / 2)
+                    // Keep the item's space while syncing so the list below does not jump.
+                    .alpha(if (syncing) 0f else 1f)
                     .clip(RoundedCornerShape(50))
-                    .clickable(enabled = sync != SyncState.Running, onClick = onSync)
+                    .clickable(enabled = !syncing, onClick = onSync)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
         if (sync is SyncState.Failed) {
             item {
-                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
+                Text(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
             }
         }
         // Conflict: one side has to win, only on explicit request. Uploading needs a second confirmation.
-        // Text and each button are separate list items: the round list scales and scrolls them one by one,
-        // so on small displays every button can be scrolled fully into view.
+        // Text and each button are separate list items so on small displays every button can be scrolled into view.
         if (sync == SyncState.NeedsConfirmation) {
             if (!confirmUpload) {
-                item { ListText(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center) }
-                item { ListPill(stringResource(R.string.full_download_confirm), c.again, c.background) { onResolveConflict(ConflictChoice.USE_SERVER) } }
-                item { ListPill(stringResource(R.string.full_upload_offer), c.surface, c.text) { confirmUpload = true } }
-                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, onDismissFullDownload) }
+                item { Text(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center) }
+                item { ListPill(stringResource(R.string.full_download_confirm), c.again, c.background, spec) { onResolveConflict(ConflictChoice.USE_SERVER) } }
+                item { ListPill(stringResource(R.string.full_upload_offer), c.surface, c.text, spec) { confirmUpload = true } }
+                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, spec, onDismissFullDownload) }
             } else {
-                item { ListText(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) }
+                item { Text(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) }
                 item {
-                    ListPill(stringResource(R.string.full_upload_confirm), c.again, c.background) {
+                    ListPill(stringResource(R.string.full_upload_confirm), c.again, c.background, spec) {
                         confirmUpload = false
                         onResolveConflict(ConflictChoice.USE_WATCH)
                     }
                 }
-                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text) { confirmUpload = false } }
+                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, spec) { confirmUpload = false } }
             }
         }
         // Legend for the three numbers on the right of each deck.
         if (settings.showLegend) item {
-            ListText(
+            Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = c.newCount)) { append(stringResource(R.string.legend_new)) }
                     append("  ·  ")
@@ -201,26 +223,13 @@ internal fun DeckList(
                 entry, onOpen,
                 onLongPress = { menuFor = entry },
                 onToggleCollapse = { onSettingsChange { it.copy(toggledDecks = it.toggledDecks.toggle(entry.deck.deckId)) } },
+                spec = spec,
                 // The first tip points at the first deck.
                 tipTarget = entry.key == entries.first().key,
             )
         }
-        // Access to the settings at the end of the list
-        item {
-            ListText(
-                stringResource(R.string.open_settings),
-                color = c.textDim,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable(onClick = onSettings)
-                    // The touch area is at least Material's 48 dp tall, the text centred in it. A smaller entry
-                    // is reported to accessibility (and UI tests) inflated to 48 dp, but a tap in the inflated part
-                    // above it lands in the gap to the last deck and opens that deck if the deck row is nearer.
-                    .minimumInteractiveComponentSize()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
+    }
+    }
     }
     }
     // Long-press menu: pin/unpin, hide
@@ -243,13 +252,19 @@ internal fun DeckList(
  * upright watches.
  */
 @Composable
-private fun TransformingLazyColumnItemScope.ListPill(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
+private fun TransformingLazyColumnItemScope.ListPill(
+    label: String,
+    background: Color,
+    foreground: Color,
+    spec: TransformationSpec,
+    onClick: () -> Unit,
+) {
     PillButton(
         label,
         ButtonDefaults.buttonColors(containerColor = background, contentColor = foreground),
         onClick,
-        modifier = itemModifier(),
-        transformation = itemTransformation(),
+        modifier = Modifier.transformedHeight(this, spec),
+        transformation = SurfaceTransformation(spec),
     )
 }
 
@@ -266,6 +281,7 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     onOpen: (DeckTreeNode) -> Unit,
     onLongPress: () -> Unit,
     onToggleCollapse: () -> Unit,
+    spec: TransformationSpec,
     tipTarget: Boolean = false,
 ) {
     val c = LocalAnkiColors.current
@@ -281,14 +297,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     FilledTonalButton(
         onClick = { onOpen(deck) },
         onLongClick = onLongPress, // long press opens DeckMenu
-        modifier = itemModifier(indent)
+        modifier = Modifier.transformedHeight(this, spec)
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
             .padding(start = indent)
             // The first tip points at the first deck (TipOverlay).
             .then(if (tipTarget) Modifier.tipTarget(TipTargetKeys.DECK, onTap = { onOpen(deck) }, onLongPress = onLongPress) else Modifier)
             .heightIn(min = DECK_ROW_MIN_HEIGHT),
-        transformation = itemTransformation(indent),
+        transformation = SurfaceTransformation(spec),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = if (sub) scheme.surfaceContainerLow else scheme.surfaceContainer,
             contentColor = scheme.onSurface,
@@ -351,17 +367,4 @@ private fun TransformingLazyColumnItemScope.DeckRow(
             )
         }
     }
-}
-
-/** Number of visible dots (0..3) behind "Syncing", advancing every 400 ms while shown. */
-@Composable
-private fun syncDots(): Int {
-    var n by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(400)
-            n = (n + 1) % 4
-        }
-    }
-    return n
 }

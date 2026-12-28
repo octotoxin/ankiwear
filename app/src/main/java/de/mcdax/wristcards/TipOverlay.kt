@@ -808,7 +808,7 @@ internal fun undoTip(onDismiss: () -> Unit): TipFrame {
             }
             BasicText(
                 text,
-                style = TextStyle(color = Color(0xFFC4C4C4), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center),
+                style = TextStyle(color = Color(0xFFC4C4C4), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontFamily = GoogleSansFlex),
                 inlineContent = mapOf(
                     "undo" to InlineTextContent(Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
                         Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.fillMaxSize())

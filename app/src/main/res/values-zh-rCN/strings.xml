@@ -14,7 +14,7 @@
     <string name="unknown_sync">未知的同步结果：%1$s</string>
 
     <string name="settings">设置</string>
-    <string name="open_settings">⚙ 设置</string>
+    <string name="open_settings">设置</string>
     <string name="group_sync">同步</string>
     <string name="group_decks">牌组列表</string>
     <string name="set_font_size">卡片文字大小</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">向左滑动</string>
     <string name="set_swipe_right">向右滑动</string>
     <string name="set_double_tap">双击</string>
+    <string name="set_single_tap">单击</string>
+    <string name="set_triple_tap">三击</string>
+    <string name="set_long_press">长按</string>
+    <string name="opt_reveal">显示答案</string>
+    <string name="opt_undo">撤销评分</string>
     <string name="set_swipe_hint">在答案面滑动即可评分。从左边缘滑动可返回。</string>
     <string name="opt_again">重来</string>
     <string name="opt_hard">困难</string>
@@ -120,6 +125,7 @@
     <string name="close">关闭</string>
     <string name="zoom_hint">转动表冠缩放</string>
     <string name="done_title">完成！</string>
+    <string name="deck_finished">牌组已完成</string>
     <string name="nothing_due">今天没有到期卡片</string>
     <string name="back_to_decks">返回牌组</string>
     <string name="legend_new">新</string>
@@ -192,4 +198,8 @@
     <string name="setup_bad_message">操作未成功</string>
     <string name="setup_bad_server">服务器地址无效。请显示新的二维码并检查地址。</string>
     <string name="setup_update_app">请在手表上更新 Wristcards</string>
+    <string name="set_dynamic_theme">动态主题</string>
+    <string name="set_dynamic_theme_hint">关闭：使用 Anki 配色</string>
+    <string name="page_more">更多</string>
+    <string name="page_more_summary">主题</string>
 </resources>

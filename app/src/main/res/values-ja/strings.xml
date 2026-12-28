@@ -14,7 +14,7 @@
     <string name="unknown_sync">不明な同期結果: %1$s</string>
 
     <string name="settings">設定</string>
-    <string name="open_settings">⚙ 設定</string>
+    <string name="open_settings">設定</string>
     <string name="group_sync">同期</string>
     <string name="group_decks">デッキ一覧</string>
     <string name="set_font_size">カードの文字サイズ</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">左スワイプ</string>
     <string name="set_swipe_right">右スワイプ</string>
     <string name="set_double_tap">ダブルタップ</string>
+    <string name="set_single_tap">シングルタップ</string>
+    <string name="set_triple_tap">トリプルタップ</string>
+    <string name="set_long_press">長押し</string>
+    <string name="opt_reveal">答えを表示</string>
+    <string name="opt_undo">評価を取り消す</string>
     <string name="set_swipe_hint">スワイプは答え面で評価します。左端からスワイプで戻ります。</string>
     <string name="opt_again">もう一度</string>
     <string name="opt_hard">難しい</string>
@@ -120,6 +125,7 @@
     <string name="close">閉じる</string>
     <string name="zoom_hint">リューズを回してズーム</string>
     <string name="done_title">完了！</string>
+    <string name="deck_finished">デッキ完了</string>
     <string name="nothing_due">今日の予定はありません</string>
     <string name="back_to_decks">デッキ一覧へ</string>
     <string name="legend_new">新規</string>
@@ -192,4 +198,8 @@
     <string name="setup_bad_message">うまくいきませんでした</string>
     <string name="setup_bad_server">サーバーアドレスが無効です。新しいコードを表示してアドレスを確認してください。</string>
     <string name="setup_update_app">ウォッチの Wristcards を更新してください</string>
+    <string name="set_dynamic_theme">ダイナミックテーマ</string>
+    <string name="set_dynamic_theme_hint">オフ：Ankiのカラーを使用</string>
+    <string name="page_more">その他</string>
+    <string name="page_more_summary">テーマ</string>
 </resources>

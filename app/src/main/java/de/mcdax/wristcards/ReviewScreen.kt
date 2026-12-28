@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -67,9 +68,12 @@ import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.SuccessConfirmationDialog
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.confirmationDialogCurvedText
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
 import kotlinx.coroutines.launch
@@ -231,6 +235,28 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         onDeckDone = { if (settings.vibrateOnDeckDone) vibrate(context, android.os.VibrationEffect.EFFECT_DOUBLE_CLICK) },
     )
 
+    /** Performs a configured study gesture action. */
+    fun performGestureAction(action: GestureAction) {
+        val card = session.card
+        when (action) {
+            GestureAction.NONE -> Unit
+            GestureAction.REVEAL -> if (!session.revealed && card != null) {
+                debugLog(TAG) { "result reveal" }
+                session.reveal()
+            }
+            GestureAction.UNDO -> {
+                if (session.lastRatedCardId != null) {
+                    debugLog(TAG) { "result undo" }
+                    undoLast()
+                }
+            }
+            GestureAction.AGAIN -> if (session.revealed && card != null) rate(card, 0)
+            GestureAction.HARD -> if (session.revealed && card != null) rate(card, 1)
+            GestureAction.GOOD -> if (session.revealed && card != null) rate(card, 2)
+            GestureAction.EASY -> if (session.revealed && card != null) rate(card, 3)
+        }
+    }
+
     /** Rates by a gesture on the card: swipe or double tap. */
     fun rateBySwipe(current: ReviewCard, action: SwipeAction) {
         // Index as for the buttons: Again, Hard, Good, Easy
@@ -256,12 +282,18 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         session.undo(note.cardId)
     }
 
+    fun undoLast() {
+        if (session.lastRatedCardId == null || session.busy) return
+        ratedNote = null
+        session.undoLast()
+    }
+
     fun revealByTap() {
         // The time of the touch, not of handling it: a slow watch gets to a quick tap only after the lock has ended.
         val touchedAt = questionTouchedAt[0].takeIf { it != 0L } ?: android.os.SystemClock.uptimeMillis()
         questionTouchedAt[0] = 0L
         val sinceRating = touchedAt - session.ratedAt
-        if (Gestures.tapReveals(settings.doubleTap != SwipeAction.NONE, sinceRating)) session.reveal()
+        if (Gestures.tapReveals(settings.doubleTap.isRating, sinceRating)) session.reveal()
         else debugLog(TAG) { "tap locked, $sinceRating ms after the rating" }
     }
 
@@ -355,12 +387,20 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         when (decision) {
             Gestures.Left.RATE -> {
                 handledGesture = lastTouchDownTime
-                rateBySwipe(shown, settings.swipeLeft)
+                if (settings.swipeLeftGesture != GestureAction.NONE) {
+                    performGestureAction(settings.swipeLeftGesture)
+                } else {
+                    rateBySwipe(shown, settings.swipeLeft)
+                }
             }
             Gestures.Left.REVEAL -> {
                 handledGesture = lastTouchDownTime
-                debugLog(TAG) { "result reveal" }
-                session.reveal()
+                if (settings.swipeLeftGesture != GestureAction.NONE) {
+                    performGestureAction(settings.swipeLeftGesture)
+                } else {
+                    debugLog(TAG) { "result reveal" }
+                    session.reveal()
+                }
             }
             Gestures.Left.NONE -> Unit
         }
@@ -406,7 +446,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val tipReady = previewCard == null && session.loaded && current != null && !session.busy && zoomed == null && session.error == null
     val tipCandidate = when {
         !tipReady -> null
-        revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, settings.gradeButtons.isNotEmpty(), tipInVisit = tipDoneOnSide || shownTip != null)
+        revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, hasButtons = false, tipInVisit = tipDoneOnSide || shownTip != null)
         else -> Tips.question(tipsSeen, undoShown, tipInVisit = tipDoneOnSide || shownTip != null)
     }
     LaunchedEffect(tipCandidate) {
@@ -440,29 +480,59 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val round = LocalConfiguration.current.isScreenRound
     val sideMargin = if (round) 28.dp else 12.dp
     val topMargin = if (round) 36.dp else 16.dp
-    val gradeBar = gradeBarSpec(settings)
-    val pressedGrade = rememberPressedGrade()
-    val barHeight = gradeBarClearance(gradeBar)
-    // Without buttons the answer keeps the same margin at the bottom as at the top.
-    // On an upright display the fade covers the full width right above the bar, so the last line has to end above it.
-    val answerBottom = when {
-        gradeBar.count == 0 -> topMargin
-        gradeBar.round -> barHeight + GRADE_BAR_GAP
-        else -> barHeight + FLAT_BAR_FADE
+    val gradeButtons = settings.gradeButtons
+    val density = LocalDensity.current
+    val gradeThresholdPx = with(density) { SCROLL_GRADE_THRESHOLD_DP.dp.toPx() }
+    val gradeStepPx = with(density) { SCROLL_GRADE_STEP_DP.dp.toPx() }
+    val gradeRunwayDp = with(density) { scrollGradeRunway(gradeButtons.size, gradeThresholdPx, gradeStepPx).toDp() }
+    // Space below the answer text so its bottom sits right above the EdgeButton when scrolling into the rating zone.
+    val answerBottom = if (round) 56.dp else 64.dp
+    val activeGradeIndex by remember(gradeButtons.size, gradeStepPx, revealed, current?.queued?.card?.id) {
+        androidx.compose.runtime.derivedStateOf {
+            if (!revealed || current == null || gradeButtons.isEmpty()) null
+            else scrollGradeIndex(scroll.value, scroll.maxValue, gradeButtons.size, gradeStepPx)
+        }
     }
-    val gradeActions = if (settings.gradeButtons.isEmpty()) Grade.entries.map { it to stringResource(it.label) } else emptyList()
+    val activeGrade = activeGradeIndex?.let { gradeButtons.getOrNull(it) }
+    // Haptic tick each time the scroll-driven EdgeButton switches to another rating.
+    var lastHapticGrade by remember(sideKey) { mutableStateOf<Grade?>(null) }
+    LaunchedEffect(activeGrade, settings.vibrateOnRate) {
+        if (activeGrade != null && activeGrade != lastHapticGrade && settings.vibrateOnRate) {
+            vibrate(context, android.os.VibrationEffect.EFFECT_TICK)
+        }
+        lastHapticGrade = activeGrade
+    }
+    // Snap cleanly to the nearest rating step detent once scrolling stops in the rating zone.
+    LaunchedEffect(scroll, revealed, current?.queued?.card?.id, gradeButtons.size, gradeStepPx) {
+        if (!revealed || current == null || gradeButtons.isEmpty()) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
+            if (!moving) {
+                val target = scrollGradeSnapTarget(scroll.value, scroll.maxValue, gradeButtons.size, gradeStepPx)
+                if (target != null && target != scroll.value) {
+                    scroll.animateScrollTo(target)
+                }
+            }
+        }
+    }
+    val gradeActions = if (gradeButtons.isEmpty()) Grade.entries.map { it to stringResource(it.label) } else emptyList()
     // With an interaction source of its own the ripple is set up along with the question. Otherwise that happens on the
     // first touch of every card and delays that tap on a slow device.
     val cardPress = remember { MutableInteractionSource() }
     val doubleTapDistance = with(LocalDensity.current) { DOUBLE_TAP_DISTANCE.toPx() }
+    val latestRevealed by rememberUpdatedState(revealed)
+    val latestSideShownAt by rememberUpdatedState(sideShownAt)
+    val latestCurrent by rememberUpdatedState(current)
+    val latestSingleTap by rememberUpdatedState(settings.singleTap)
+    val latestDoubleTap by rememberUpdatedState(settings.doubleTap)
+    val latestTripleTap by rememberUpdatedState(settings.tripleTap)
+    val latestLongPress by rememberUpdatedState(settings.longPress)
+    val latestPerformGesture by rememberUpdatedState(::performGestureAction)
+    val latestRatedAt by rememberUpdatedState(session.ratedAt)
+    val latestUndoLast by rememberUpdatedState(::undoLast)
+    AnkiTheme(c, dynamic = false) {
     TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(
-        Modifier.fillMaxSize().background(c.background).gradeBarTaps(
-            gradeBar, enabled = revealed && current != null && !session.busy && zoomed == null && !tipVisible, pressedGrade,
-        ) { position ->
-            val grade = settings.gradeButtons.getOrNull(position)
-            session.card?.let { card -> grade?.let { rateByButton(card, it) } }
-        },
+        Modifier.fillMaxSize().background(c.background),
     ) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
         if (session.loaded) Column(
@@ -470,6 +540,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 .fillMaxSize()
                 .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
                 .verticalScroll(scroll)
+                .graphicsLayer {
+                    translationY = if (revealed && current != null && gradeButtons.isNotEmpty()) {
+                        scrollGradeFreezeOffset(scroll.value, scroll.maxValue, gradeButtons.size, gradeStepPx)
+                    } else 0f
+                }
                 .then(
                     // Not a switched-off clickable once the answer is there: that marks the card as disabled for screen
                     // readers and still takes every tap, also those meant for the rating bar (gradeBarTaps).
@@ -478,16 +553,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         if (gradeActions.isNotEmpty()) customActions = gradeActions.map { (grade, name) ->
                             CustomAccessibilityAction(name) { rate(current, grade.ordinal); true }
                         }
-                    } else Modifier
-                        .pointerInput(questionTouchedAt) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val down = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.changedToDown() }
-                                    if (down != null) questionTouchedAt[0] = down.uptimeMillis
-                                }
-                            }
-                        }
-                        .clickable(cardPress, LocalIndication.current, enabled = current != null) { revealByTap() },
+                    } else Modifier,
                 )
                 // Swipe shortcut (revealed only); a right swipe can also be back, see swipedRight.
                 .then(
@@ -521,35 +587,117 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         }
                     } else Modifier,
                 )
-                // Double tap to rate; not even installed while it is off, so single taps stay as they are.
+                // Configurable tap gestures: single tap, double tap, triple tap.
+                // Keyed on card ID (not revealed) so a triple tap starting on the question finishes on the answer.
                 .then(
-                    if (current != null && revealed && settings.doubleTap != SwipeAction.NONE) {
-                        Modifier.pointerInput(sideKey, settings.doubleTap) {
+                    if (current != null) {
+                        Modifier.pointerInput(current.queued.card.id) {
                             var first: Gestures.Tap? = null
+                            var second: Gestures.Tap? = null
+                            var pendingAction: kotlinx.coroutines.Job? = null
+                            try {
+                                awaitEachGesture {
+                                    val tap = awaitCardTap(scrolling = { scroll.isScrollInProgress })
+                                    if (tap == null) {
+                                        first = null
+                                        second = null
+                                        return@awaitEachGesture
+                                    }
+                                    val prev = first
+                                    val before = second
+                                    first = before
+                                    second = tap
+                                    val ratedAt = latestRatedAt
+                                    val single = latestSingleTap
+                                    val double = latestDoubleTap
+                                    val triple = latestTripleTap
+                                    if (triple != GestureAction.NONE &&
+                                        Gestures.isTripleTap(prev, before, tap, ratedAt, doubleTapDistance)
+                                    ) {
+                                        pendingAction?.cancel()
+                                        pendingAction = null
+                                        first = null
+                                        second = null
+                                        latestPerformGesture(triple)
+                                    } else if (double != GestureAction.NONE &&
+                                        Gestures.isDoubleTap(before, tap, latestSideShownAt, ratedAt, doubleTapDistance)
+                                    ) {
+                                        pendingAction?.cancel()
+                                        if (triple != GestureAction.NONE) {
+                                            pendingAction = scope.launch {
+                                                kotlinx.coroutines.delay(Gestures.TRIPLE_TAP_WAIT_MS)
+                                                pendingAction = null
+                                                latestPerformGesture(double)
+                                            }
+                                        } else {
+                                            first = null
+                                            second = null
+                                            latestPerformGesture(double)
+                                        }
+                                    } else if (single != GestureAction.NONE &&
+                                        tap.down - ratedAt >= RATE_LOCK_MS
+                                    ) {
+                                        pendingAction?.cancel()
+                                        if (double != GestureAction.NONE || triple != GestureAction.NONE) {
+                                            pendingAction = scope.launch {
+                                                kotlinx.coroutines.delay(Gestures.TRIPLE_TAP_WAIT_MS)
+                                                pendingAction = null
+                                                latestPerformGesture(single)
+                                            }
+                                        } else {
+                                            first = null
+                                            second = null
+                                            latestPerformGesture(single)
+                                        }
+                                    }
+                                }
+                            } finally {
+                                pendingAction?.cancel()
+                            }
+                        }
+                    } else Modifier,
+                )
+                // Press and hold gesture.
+                .then(
+                    if (current != null) {
+                        Modifier.pointerInput(current.queued.card.id) {
                             awaitEachGesture {
-                                val tap = awaitCardTap(scrolling = { scroll.isScrollInProgress })
-                                val before = first
-                                first = tap
-                                if (tap != null && Gestures.isDoubleTap(before, tap, sideShownAt, session.ratedAt, doubleTapDistance)) {
-                                    first = null
-                                    session.card?.let { rateBySwipe(it, settings.doubleTap) }
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                                val job = scope.launch {
+                                    kotlinx.coroutines.delay(longPressTimeout)
+                                    val action = latestLongPress
+                                    if (action != GestureAction.NONE && !scroll.isScrollInProgress) {
+                                        latestPerformGesture(action)
+                                    }
+                                }
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Final)
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed || change.isConsumed ||
+                                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                        ) {
+                                            break
+                                        }
+                                    }
+                                } finally {
+                                    job.cancel()
                                 }
                             }
                         }
                     } else Modifier,
                 )
                 .padding(horizontal = sideMargin)
-                // Short text centered, longer text starts at the top and scrolls. The question sits in the
-                // middle of the screen; the answer in the middle of the free space between the top margin and
-                // the rating buttons, so it does not look pushed onto them. With the answer shown, the text
-                // runs faded behind the buttons (so you see that it continues) and can be scrolled until its
-                // last line is fully above them.
+                // Short text centered, longer text starts at the top and scrolls. Both question and answer sit in the
+                // middle of the screen; on the answer side, scrolling past the bottom reveals the rating EdgeButton.
                 .centeredOnScreen(
                     screen = screen,
-                    middle = if (revealed) (topMargin + screen - if (gradeBar.count == 0) topMargin else barHeight) / 2 else screen / 2,
+                    middle = screen / 2,
                     top = topMargin,
                     // Without a card (finished deck, errors: pages of their own below) there is no toast at the bottom.
                     bottom = if (revealed) answerBottom else if (current == null) 16.dp else 60.dp,
+                    runway = if (revealed && current != null) gradeRunwayDp else 0.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -561,9 +709,9 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 else -> {
                     val side = if (revealed) current.answer else current.question
                     val cloze = if (revealed) c.answerBg to c.answerFg else c.hintBg to c.hintFg
-                    // Question: tapping the image reveals as everywhere. Answer: tapping enlarges.
+                    // Question: double tap reveals as everywhere. Answer: tapping enlarges.
                     val ctx = remember(repo, side, cloze, revealed) {
-                        BlockContext(repo, side, audio, cloze, zoomable = revealed, onImageTap = { if (revealed) zoomed = it else revealByTap() })
+                        BlockContext(repo, side, audio, cloze, zoomable = revealed, onImageTap = { if (revealed) zoomed = it })
                     }
                     Blocks(side.main, ctx, dim = false)
                     side.hints.forEach { HintChip(it) }
@@ -602,43 +750,37 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 
         // End of the deck and a failed load: full-screen pages with Material's EdgeButton at the bottom edge,
         // above the (then empty) card column.
-        if (session.loaded && !session.busy && current == null) when (session.error) {
-            is ReviewError.LoadFailed -> ErrorNote(
-                stringResource(R.string.load_failed), errorText,
-                onRetry = session::retryLoad,
-                onBack = { leave() },
-            )
-            // Undo of the last rating sits on this page; the toast would cover it.
-            null -> DoneNote(
-                deck?.name.orEmpty(), session.studied, onBack = { leave() },
-                rated = ratedNote, onUndo = ::undo,
-            )
-            else -> Unit
+        if (session.loaded && !session.busy && current == null) AnkiTheme(c, dynamic = true) {
+            when (session.error) {
+                is ReviewError.LoadFailed -> ErrorNote(
+                    stringResource(R.string.load_failed), errorText,
+                    onRetry = session::retryLoad,
+                    onBack = { leave() },
+                )
+                // Undo of the last rating sits on this page; the toast would cover it.
+                null -> DoneNote(
+                    deck?.name.orEmpty(), session.studied, onBack = { leave() },
+                    rated = ratedNote, onUndo = ::undo,
+                )
+                else -> Unit
+            }
         }
 
-        val barShown = revealed && current != null && gradeBar.count > 0
-        if (barShown) {
-            // Text fades out towards the bar. Inside the arc of a round display it stays readable for longer: the
-            // thinner the bar, the further down.
-            val fade = if (gradeBar.round) 48.dp else FLAT_BAR_FADE
-            val fadeHeight = gradeBar.height.dp + fade
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fadeHeight)
-                    .background(Brush.verticalGradient(0f to Color.Transparent, fade / fadeHeight to c.background.copy(alpha = 0.92f), 1f to c.background)),
-            )
-        }
         // Indicates that the card continues (text under the buttons); above the fade, so it stays visible there.
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
         if (settings.showScrollbar && session.loaded && current != null && scroll.maxValue > with(LocalDensity.current) { 60.dp.toPx() }) {
             ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
         }
-        if (barShown) {
-            GradeBar(
-                settings.gradeButtons, gradeBar, current.intervals,
-                showLabels = settings.showButtonLabels, showIntervals = settings.showIntervals,
-                pressed = pressedGrade, enabled = !session.busy,
-            ) { rateByButton(current, it) }
-        }
+        ScrollGradeButton(
+            grade = activeGrade,
+            interval = activeGrade?.let { current?.intervals?.getOrElse(it.ordinal) { "" } }.orEmpty(),
+            showLabels = settings.showButtonLabels,
+            showIntervals = settings.showIntervals,
+            enabled = current != null && !session.busy && zoomed == null && !tipVisible,
+            onRate = { grade -> current?.let { rateByButton(it, grade) } },
+            modifier = Modifier.align(Alignment.BottomCenter),
+            heightDp = settings.gradeBarHeight,
+        )
         zoomed?.let { ZoomOverlay(it) { zoomed = null } }
         androidx.compose.animation.AnimatedVisibility(
             visible = ratedNote != null && current != null,
@@ -695,6 +837,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
     }
     }
+    }
 }
 
 /** Overlay after a rating; cardId for undo. */
@@ -715,6 +858,16 @@ internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
  */
 @Composable
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
+    if (studied > 0) {
+        val text = stringResource(R.string.deck_finished)
+        val style = ConfirmationDialogDefaults.curvedTextStyle
+        SuccessConfirmationDialog(
+            visible = true,
+            onDismissRequest = onBack,
+            curvedText = { confirmationDialogCurvedText(text, style) },
+        )
+        return
+    }
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
     // Larger texts on larger displays; the undo button grows half as much.
@@ -814,16 +967,23 @@ private suspend fun AwaitPointerEventScope.awaitCardTap(scrolling: () -> Boolean
  * Centers the content on [middle] within a [screen]-high area. Growing content moves up just enough to keep
  * [bottom] free; once it no longer fits, it starts at [top] and the height covers both margins (scrolling).
  */
-private fun Modifier.centeredOnScreen(screen: Dp, middle: Dp, top: Dp, bottom: Dp) = layout { measurable, constraints ->
+private fun Modifier.centeredOnScreen(screen: Dp, middle: Dp, top: Dp, bottom: Dp, runway: Dp = 0.dp) = layout { measurable, constraints ->
     val content = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val (y, height) = centeredContent(content.height.toFloat(), screen.toPx(), middle.toPx(), top.toPx(), bottom.toPx())
+    val (y, height) = centeredContent(content.height.toFloat(), screen.toPx(), middle.toPx(), top.toPx(), bottom.toPx(), runway.toPx())
     layout(content.width, height.roundToInt()) { content.place(0, y.roundToInt()) }
 }
 
 /** Top offset and total height for content of height [content], see [centeredOnScreen]. */
-internal fun centeredContent(content: Float, screen: Float, middle: Float, top: Float, bottom: Float): Pair<Float, Float> {
+internal fun centeredContent(
+    content: Float,
+    screen: Float,
+    middle: Float,
+    top: Float,
+    bottom: Float,
+    runway: Float = 0f,
+): Pair<Float, Float> {
     val y = maxOf(top, minOf(middle - content / 2, screen - bottom - content))
-    return y to maxOf(screen, y + content + bottom)
+    return y to maxOf(screen, y + content + bottom) + runway
 }
 
 private fun vibrate(context: android.content.Context, effect: Int) {

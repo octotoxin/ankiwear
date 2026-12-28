@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
@@ -125,7 +128,10 @@ internal fun EdgeButtonPage(
     // Round: the content sits in the wide middle band of the circle; 20 dp keeps e.g. "1 card studied in Flags" on
     // one line at 192 dp, so the undo button still fits above the EdgeButton.
     val side = if (round) 20.dp else 12.dp
-    val colors = ButtonDefaults.buttonColors()
+    val colors = ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.tertiary,
+        contentColor = MaterialTheme.colorScheme.onTertiary,
+    )
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val pageWidthPx = constraints.maxWidth
         // Widest the pill's label can get: the page minus the pill's margins and padding.
@@ -491,4 +497,20 @@ private fun PhoneSetupWelcome(onSignIn: () -> Unit, onPhoneSetup: () -> Unit, si
             TextLink(stringResource(R.string.sign_in_on_watch), onSignIn)
         }
     }
+}
+
+/**
+ * Ensures a list has at least half a screen height of bottom padding so the
+ * last item can always scroll up to the center of the screen.
+ */
+@Composable
+internal fun withCenterBottomPadding(base: PaddingValues): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    val halfScreenHeight = (LocalConfiguration.current.screenHeightDp / 2f).dp
+    return PaddingValues(
+        start = base.calculateStartPadding(layoutDirection),
+        top = base.calculateTopPadding(),
+        end = base.calculateEndPadding(layoutDirection),
+        bottom = maxOf(base.calculateBottomPadding(), halfScreenHeight),
+    )
 }

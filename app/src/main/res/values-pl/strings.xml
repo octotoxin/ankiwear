@@ -14,7 +14,7 @@
     <string name="unknown_sync">Nieznany wynik synchronizacji: %1$s</string>
 
     <string name="settings">Ustawienia</string>
-    <string name="open_settings">⚙ Ustawienia</string>
+    <string name="open_settings">Ustawienia</string>
     <string name="group_sync">Synchronizacja</string>
     <string name="group_decks">Lista talii</string>
     <string name="set_font_size">Rozmiar tekstu karty</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Przesuń w lewo</string>
     <string name="set_swipe_right">Przesuń w prawo</string>
     <string name="set_double_tap">Podwójne dotknięcie</string>
+    <string name="set_single_tap">Pojedyncze stuknięcie</string>
+    <string name="set_triple_tap">Potrójne stuknięcie</string>
+    <string name="set_long_press">Przytrzymanie</string>
+    <string name="opt_reveal">Pokaż odpowiedź</string>
+    <string name="opt_undo">Cofnij ocenę</string>
     <string name="set_swipe_hint">Przesunięcie ocenia na stronie odpowiedzi. Przesuń od lewej krawędzi, aby wrócić.</string>
     <string name="opt_again">Ponownie</string>
     <string name="opt_hard">Trudne</string>
@@ -126,6 +131,7 @@
     <string name="close">Zamknij</string>
     <string name="zoom_hint">Obróć koronkę, aby powiększyć</string>
     <string name="done_title">Gotowe!</string>
+    <string name="deck_finished">Talia ukończona</string>
     <string name="nothing_due">Na dziś nic do powtórki</string>
     <string name="back_to_decks">Do listy talii</string>
     <string name="legend_new">Nowe</string>
@@ -201,4 +207,8 @@
     <string name="setup_bad_message">Nie udało się</string>
     <string name="setup_bad_server">Adres serwera jest nieprawidłowy. Wyświetl nowy kod i sprawdź adres.</string>
     <string name="setup_update_app">Zaktualizuj Wristcards na zegarku</string>
+    <string name="set_dynamic_theme">Dynamiczny motyw</string>
+    <string name="set_dynamic_theme_hint">Wyłączone: użyj kolorów Anki</string>
+    <string name="page_more">Więcej</string>
+    <string name="page_more_summary">Motyw</string>
 </resources>

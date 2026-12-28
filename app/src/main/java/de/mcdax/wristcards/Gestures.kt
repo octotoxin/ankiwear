@@ -78,15 +78,36 @@ internal object Gestures {
      * or something else came between). Both taps must belong to the answer now shown: the tap that revealed it, at
      * [shownAt], does not count, nor does anything within [RATE_LOCK_MS] after the last rating at [ratedAt].
      */
-    fun isDoubleTap(first: Tap?, second: Tap, shownAt: Long, ratedAt: Long, maxDistance: Float): Boolean {
-        if (first == null) return false
-        val dx = second.x - first.x
-        val dy = second.y - first.y
-        return first.down > shownAt &&
+    fun isDoubleTap(first: Tap?, second: Tap, shownAt: Long, ratedAt: Long, maxDistance: Float): Boolean =
+        first != null &&
+            first.down > shownAt &&
             first.down - ratedAt >= RATE_LOCK_MS &&
-            first.up - first.down <= TAP_MAX_MS && second.up - second.down <= TAP_MAX_MS &&
+            isConsecutivePair(first, second, maxDistance)
+
+    /**
+     * Whether [third] completes a triple tap with [first] and [second] (the two taps right before it, null if there
+     * were fewer or something else came between). All three taps must be short, within [DOUBLE_TAP_GAP_MS] of each
+     * other, and within [maxDistance] of each other. Anything starting within [RATE_LOCK_MS] after the last rating at
+     * [ratedAt] is ignored so stray taps right after a rating cannot trigger undo.
+     */
+    fun isTripleTap(first: Tap?, second: Tap?, third: Tap, ratedAt: Long, maxDistance: Float): Boolean =
+        first != null &&
+            second != null &&
+            first.down - ratedAt >= RATE_LOCK_MS &&
+            isConsecutivePair(first, second, maxDistance) &&
+            isConsecutivePair(second, third, maxDistance) &&
+            withinDistance(first, third, maxDistance)
+
+    private fun isConsecutivePair(first: Tap, second: Tap, maxDistance: Float): Boolean =
+        first.up - first.down <= TAP_MAX_MS &&
+            second.up - second.down <= TAP_MAX_MS &&
             second.down - first.up in DOUBLE_TAP_GAP_MS &&
-            dx * dx + dy * dy <= maxDistance * maxDistance
+            withinDistance(first, second, maxDistance)
+
+    private fun withinDistance(a: Tap, b: Tap, maxDistance: Float): Boolean {
+        val dx = b.x - a.x
+        val dy = b.y - a.y
+        return dx * dx + dy * dy <= maxDistance * maxDistance
     }
 
     /**
@@ -94,6 +115,9 @@ internal object Gestures {
      * reveal the next card unread, so taps shortly after a rating are ignored then (as for swipes).
      */
     fun tapReveals(doubleTap: Boolean, sinceRatingMs: Long): Boolean = !doubleTap || sinceRatingMs >= RATE_LOCK_MS
+
+    /** How long to wait after a double tap when a third tap could still turn it into a triple tap. */
+    const val TRIPLE_TAP_WAIT_MS = 320L
 
     /** A longer press is no tap. */
     private const val TAP_MAX_MS = 400L

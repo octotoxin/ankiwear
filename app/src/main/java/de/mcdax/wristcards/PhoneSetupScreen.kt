@@ -185,8 +185,8 @@ private fun CodePage(url: String, status: String) {
     val title = stringResource(R.string.setup_scan_title)
     val density = LocalDensity.current
     val minSize = (CODE_TEXT_MIN / density.fontScale.coerceAtLeast(1f)).sp
-    val titleStyle = TextStyle(color = c.text, fontSize = TITLE_SIZE, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-    val statusStyle = TextStyle(color = c.accent, fontSize = STATUS_SIZE, textAlign = TextAlign.Center)
+    val titleStyle = TextStyle(color = c.text, fontSize = TITLE_SIZE, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, fontFamily = GoogleSansFlex)
+    val statusStyle = TextStyle(color = c.accent, fontSize = STATUS_SIZE, textAlign = TextAlign.Center, fontFamily = GoogleSansFlex)
     val measurer = rememberTextMeasurer()
     val round = LocalConfiguration.current.isScreenRound
     BoxWithConstraints(Modifier.fillMaxSize()) {

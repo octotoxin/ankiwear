@@ -161,7 +161,7 @@ private fun ImageBlock(block: Block, ctx: BlockContext) {
                         else Modifier,
                     )
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { ctx.onImageTap(bmp) },
+                    .then(if (ctx.zoomable) Modifier.clickable { ctx.onImageTap(bmp) } else Modifier),
             )
             if (ctx.zoomable) {
                 Text(
@@ -261,15 +261,14 @@ internal fun ZoomOverlay(bitmap: ImageBitmap, onClose: () -> Unit) {
 @Composable
 private fun CardBody(text: AnnotatedString) {
     val c = LocalAnkiColors.current
-    // Short cards (capital, vocabulary) centered; longer texts read better left-aligned.
-    val short = text.length < 60 && '\n' !in text && text.paragraphStyles.isEmpty()
+    // Centered by default; bulleted lists and other paragraph formatting stay left-aligned.
     val k = LocalSettings.current.textScale
     Text(
         text,
         color = c.text,
         fontSize = 16.sp * k,
         lineHeight = 21.sp * k,
-        textAlign = if (short) TextAlign.Center else TextAlign.Start,
+        textAlign = if (text.paragraphStyles.isEmpty()) TextAlign.Center else TextAlign.Start,
         modifier = Modifier.fillMaxWidth(),
     )
 }

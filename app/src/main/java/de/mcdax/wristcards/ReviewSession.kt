@@ -55,6 +55,9 @@ internal class ReviewSession(
     /** Time of the last rating (uptimeMillis), for the lock against double swipes. */
     var ratedAt by mutableLongStateOf(0L)
         private set
+    /** Card ID of the last rating saved in this session, for undo (including triple tap). */
+    var lastRatedCardId by mutableStateOf<Long?>(null)
+        private set
 
     private var revealsSeen by mutableStateOf(hints.getInt(REVEALS_SEEN_KEY, 0))
     /** Hint "Tap for the answer" for the very first reveals. */
@@ -116,6 +119,7 @@ internal class ReviewSession(
                 try {
                     withContext(NonCancellable) {
                         repo.answer(current, GRADES[idx])
+                        lastRatedCardId = current.queued.card.id
                         card = null
                         revealed = false
                     }
@@ -154,6 +158,7 @@ internal class ReviewSession(
         scope.launch {
             try {
                 card = withContext(NonCancellable) { repo.undoAnswer(cardId) }
+                lastRatedCardId = null
                 revealed = true
                 studied = (studied - 1).coerceAtLeast(0)
                 error = null
@@ -166,6 +171,14 @@ internal class ReviewSession(
                 busy = false
             }
         }
+    }
+
+    /** Reverts the last rating saved in this session, if any. */
+    fun undoLast(): Boolean {
+        val id = lastRatedCardId ?: return false
+        if (busy) return false
+        undo(id)
+        return true
     }
 }
 

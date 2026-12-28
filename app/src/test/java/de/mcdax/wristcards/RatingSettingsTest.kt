@@ -8,14 +8,18 @@ import org.junit.Test
 class RatingSettingsTest {
     private val all = listOf(Grade.AGAIN, Grade.HARD, Grade.GOOD, Grade.EASY)
 
-    @Test fun `by default all four buttons, 35 dp high, and no double tap`() {
+    @Test fun `by default all four buttons, 35 dp high, double tap reveals and triple tap undoes`() {
         assertEquals(all, AppSettings().gradeButtons)
         assertEquals(35, AppSettings().gradeBarHeight)
         assertEquals(24..46, GRADE_BAR_HEIGHTS)
         // Taps count exactly where the bar is drawn; the setting can only add to that.
         assertEquals(0, AppSettings().gradeTapExtra)
         assertEquals(0, GRADE_TAP_EXTRAS.first)
-        assertEquals(SwipeAction.NONE, AppSettings().doubleTap)
+        assertEquals(GestureAction.NONE, AppSettings().singleTap)
+        assertEquals(GestureAction.REVEAL, AppSettings().doubleTap)
+        assertEquals(GestureAction.UNDO, AppSettings().tripleTap)
+        assertEquals(GestureAction.NONE, AppSettings().swipeLeftGesture)
+        assertEquals(GestureAction.NONE, AppSettings().longPress)
     }
 
     @Test fun `the earlier choice of two or four buttons is taken over`() {
@@ -64,7 +68,11 @@ class RatingSettingsTest {
     @Test fun `without buttons, swipes and double tap nothing rates`() {
         val none = AppSettings(gradeButtons = emptyList(), swipeLeft = SwipeAction.NONE, swipeRight = SwipeAction.NONE)
         assertFalse(none.canRate)
-        assertTrue(none.copy(doubleTap = SwipeAction.GOOD).canRate)
+        assertTrue(none.copy(doubleTap = GestureAction.GOOD).canRate)
+        assertTrue(none.copy(singleTap = GestureAction.HARD).canRate)
+        assertTrue(none.copy(tripleTap = GestureAction.EASY).canRate)
+        assertTrue(none.copy(longPress = GestureAction.AGAIN).canRate)
+        assertTrue(none.copy(swipeLeftGesture = GestureAction.AGAIN).canRate)
         assertTrue(none.copy(swipeLeft = SwipeAction.AGAIN).canRate)
         assertTrue(none.copy(gradeButtons = listOf(Grade.GOOD)).canRate)
     }

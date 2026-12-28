@@ -14,7 +14,7 @@
     <string name="unknown_sync">알 수 없는 동기화 결과: %1$s</string>
 
     <string name="settings">설정</string>
-    <string name="open_settings">⚙ 설정</string>
+    <string name="open_settings">설정</string>
     <string name="group_sync">동기화</string>
     <string name="group_decks">덱 목록</string>
     <string name="set_font_size">카드 글자 크기</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">왼쪽으로 스와이프</string>
     <string name="set_swipe_right">오른쪽으로 스와이프</string>
     <string name="set_double_tap">두 번 탭</string>
+    <string name="set_single_tap">한 번 탭</string>
+    <string name="set_triple_tap">세 번 탭</string>
+    <string name="set_long_press">길게 누르기</string>
+    <string name="opt_reveal">답 보기</string>
+    <string name="opt_undo">평가 취소</string>
     <string name="set_swipe_hint">스와이프는 답 화면에서 평가합니다. 왼쪽 가장자리에서 스와이프하면 뒤로 갑니다.</string>
     <string name="opt_again">다시</string>
     <string name="opt_hard">어려움</string>
@@ -120,6 +125,7 @@
     <string name="close">닫기</string>
     <string name="zoom_hint">크라운을 돌려 확대</string>
     <string name="done_title">완료!</string>
+    <string name="deck_finished">덱 완료</string>
     <string name="nothing_due">오늘 복습할 카드 없음</string>
     <string name="back_to_decks">덱 목록으로</string>
     <string name="legend_new">새 카드</string>
@@ -192,4 +198,8 @@
     <string name="setup_bad_message">실패했습니다</string>
     <string name="setup_bad_server">서버 주소가 올바르지 않습니다. 새 코드를 표시하고 주소를 확인하세요.</string>
     <string name="setup_update_app">시계에서 Wristcards를 업데이트하세요</string>
+    <string name="set_dynamic_theme">동적 테마</string>
+    <string name="set_dynamic_theme_hint">꺼짐: Anki 색상 사용</string>
+    <string name="page_more">더보기</string>
+    <string name="page_more_summary">테마</string>
 </resources>

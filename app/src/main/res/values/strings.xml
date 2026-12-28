@@ -16,7 +16,7 @@
 
     <!-- Einstellungen -->
     <string name="settings">Settings</string>
-    <string name="open_settings">⚙ Settings</string>
+    <string name="open_settings">Settings</string>
     <string name="group_sync">Sync</string>
     <string name="group_decks">Deck list</string>
     <string name="set_font_size">Card text size</string>
@@ -28,6 +28,11 @@
     <string name="set_swipe_left">Swipe left rates as</string>
     <string name="set_swipe_right">Swipe right rates as</string>
     <string name="set_double_tap">Double tap rates as</string>
+    <string name="set_single_tap">Single tap</string>
+    <string name="set_triple_tap">Triple tap</string>
+    <string name="set_long_press">Press and hold</string>
+    <string name="opt_reveal">Reveal answer</string>
+    <string name="opt_undo">Undo rating</string>
     <string name="set_swipe_hint">Swipes work on the answer side. Swipe from the left edge to go back.</string>
     <string name="opt_again">Again</string>
     <string name="opt_hard">Hard</string>
@@ -129,6 +134,7 @@
     <string name="close">Close</string>
     <string name="zoom_hint">Turn crown to zoom</string>
     <string name="done_title">Well done!</string>
+    <string name="deck_finished">Deck finished</string>
     <string name="nothing_due">Nothing due today</string>
     <string name="back_to_decks">Back to decks</string>
     <string name="legend_new">New</string>
@@ -208,4 +214,8 @@
     <string name="setup_bad_message">That did not work</string>
     <string name="setup_bad_server">The server address is not valid. Show a new code and check the address.</string>
     <string name="setup_update_app">Update Wristcards on the watch</string>
+    <string name="set_dynamic_theme">Dynamic theme</string>
+    <string name="set_dynamic_theme_hint">Off: use Anki colors</string>
+    <string name="page_more">More</string>
+    <string name="page_more_summary">Theming</string>
 </resources>

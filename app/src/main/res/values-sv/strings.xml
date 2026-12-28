@@ -14,7 +14,7 @@
     <string name="unknown_sync">Okänt synkresultat: %1$s</string>
 
     <string name="settings">Inställningar</string>
-    <string name="open_settings">⚙ Inställningar</string>
+    <string name="open_settings">Inställningar</string>
     <string name="group_sync">Synk</string>
     <string name="group_decks">Kortlekslista</string>
     <string name="set_font_size">Kortets textstorlek</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Svep åt vänster</string>
     <string name="set_swipe_right">Svep åt höger</string>
     <string name="set_double_tap">Dubbeltryck</string>
+    <string name="set_single_tap">Enkeltryck</string>
+    <string name="set_triple_tap">Trippeltryck</string>
+    <string name="set_long_press">Håll ned</string>
+    <string name="opt_reveal">Visa svar</string>
+    <string name="opt_undo">Ångra betyg</string>
     <string name="set_swipe_hint">Svepning betygsätter på svarssidan. Svep från vänstra kanten för att gå tillbaka.</string>
     <string name="opt_again">Igen</string>
     <string name="opt_hard">Svårt</string>
@@ -122,6 +127,7 @@
     <string name="close">Stäng</string>
     <string name="zoom_hint">Vrid kronan för att zooma</string>
     <string name="done_title">Klart!</string>
+    <string name="deck_finished">Kortlek klar</string>
     <string name="nothing_due">Inget att repetera idag</string>
     <string name="back_to_decks">Till kortlekarna</string>
     <string name="legend_new">Nya</string>
@@ -195,4 +201,8 @@
     <string name="setup_bad_message">Det fungerade inte</string>
     <string name="setup_bad_server">Serveradressen är ogiltig. Visa en ny kod och kontrollera adressen.</string>
     <string name="setup_update_app">Uppdatera Wristcards på klockan</string>
+    <string name="set_dynamic_theme">Dynamiskt tema</string>
+    <string name="set_dynamic_theme_hint">Av: använd Anki-färger</string>
+    <string name="page_more">Mer</string>
+    <string name="page_more_summary">Tema</string>
 </resources>

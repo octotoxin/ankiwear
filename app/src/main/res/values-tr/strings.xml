@@ -14,7 +14,7 @@
     <string name="unknown_sync">Bilinmeyen eşitleme sonucu: %1$s</string>
 
     <string name="settings">Ayarlar</string>
-    <string name="open_settings">⚙ Ayarlar</string>
+    <string name="open_settings">Ayarlar</string>
     <string name="group_sync">Eşitleme</string>
     <string name="group_decks">Deste listesi</string>
     <string name="set_font_size">Kart yazı boyutu</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Sola kaydır</string>
     <string name="set_swipe_right">Sağa kaydır</string>
     <string name="set_double_tap">Çift dokunma</string>
+    <string name="set_single_tap">Tek dokunuş</string>
+    <string name="set_triple_tap">Üçlü dokunuş</string>
+    <string name="set_long_press">Basılı tut</string>
+    <string name="opt_reveal">Cevabı göster</string>
+    <string name="opt_undo">Değerlendirmeyi geri al</string>
     <string name="set_swipe_hint">Kaydırma, cevap tarafında puanlar. Geri dönmek için sol kenardan kaydırın.</string>
     <string name="opt_again">Tekrar</string>
     <string name="opt_hard">Zor</string>
@@ -122,6 +127,7 @@
     <string name="close">Kapat</string>
     <string name="zoom_hint">Yakınlaştırmak için kurmayı çevirin</string>
     <string name="done_title">Tamamlandı!</string>
+    <string name="deck_finished">Deste bitti</string>
     <string name="nothing_due">Bugün tekrar yok</string>
     <string name="back_to_decks">Destelere dön</string>
     <string name="legend_new">Yeni</string>
@@ -195,4 +201,8 @@
     <string name="setup_bad_message">Bu işe yaramadı</string>
     <string name="setup_bad_server">Sunucu adresi geçersiz. Yeni bir kod gösterip adresi kontrol edin.</string>
     <string name="setup_update_app">Saatteki Wristcards uygulamasını güncelleyin</string>
+    <string name="set_dynamic_theme">Dinamik tema</string>
+    <string name="set_dynamic_theme_hint">Kapalı: Anki renklerini kullan</string>
+    <string name="page_more">Daha fazla</string>
+    <string name="page_more_summary">Tema</string>
 </resources>

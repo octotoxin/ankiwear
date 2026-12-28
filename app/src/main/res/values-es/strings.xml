@@ -14,7 +14,7 @@
     <string name="unknown_sync">Resultado de sincronización desconocido: %1$s</string>
 
     <string name="settings">Ajustes</string>
-    <string name="open_settings">⚙ Ajustes</string>
+    <string name="open_settings">Ajustes</string>
     <string name="group_sync">Sincronización</string>
     <string name="group_decks">Lista de mazos</string>
     <string name="set_font_size">Tamaño del texto</string>
@@ -26,6 +26,11 @@
     <string name="set_swipe_left">Deslizar a la izquierda</string>
     <string name="set_swipe_right">Deslizar a la derecha</string>
     <string name="set_double_tap">Doble toque</string>
+    <string name="set_single_tap">Toque simple</string>
+    <string name="set_triple_tap">Triple toque</string>
+    <string name="set_long_press">Mantener pulsado</string>
+    <string name="opt_reveal">Mostrar respuesta</string>
+    <string name="opt_undo">Deshacer valoración</string>
     <string name="set_swipe_hint">Deslizar valora en la cara de la respuesta. Desliza desde el borde izquierdo para volver.</string>
     <string name="opt_again">Otra vez</string>
     <string name="opt_hard">Difícil</string>
@@ -124,6 +129,7 @@
     <string name="close">Cerrar</string>
     <string name="zoom_hint">Gira la corona para ampliar</string>
     <string name="done_title">¡Hecho!</string>
+    <string name="deck_finished">Mazo terminado</string>
     <string name="nothing_due">Nada pendiente hoy</string>
     <string name="back_to_decks">Volver a mazos</string>
     <string name="legend_new">Nuevas</string>
@@ -197,4 +203,8 @@
     <string name="setup_bad_message">No ha funcionado</string>
     <string name="setup_bad_server">La dirección del servidor no es válida. Muestra un código nuevo y revisa la dirección.</string>
     <string name="setup_update_app">Actualiza Wristcards en el reloj</string>
+    <string name="set_dynamic_theme">Tema dinámico</string>
+    <string name="set_dynamic_theme_hint">Desactivado: usar colores de Anki</string>
+    <string name="page_more">Más</string>
+    <string name="page_more_summary">Tema</string>
 </resources>
